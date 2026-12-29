@@ -2,9 +2,12 @@
 import * as T from '../lib/three.module.min.js';
 T.ColorManagement.enabled = false;
 const C = { hull: 0xb9c0bf, dark: 0x3a4245, mid: 0x7d8788, glow: 0x9ff3e4, hot: 0xff7a45, glass: 0x1d3b46, sand: 0xcfc6b2, white: 0xe9ecea, track: 0x2a2f31, wood: 0x6b5138 };
+// surface of each colour: 4 rock 5 ice 7 plating 8 gunmetal 9 concrete 10 facade 11 foliage 20 glass 21 light
+const MT = { [C.hull]: 7, [C.mid]: 7, [C.white]: 7, [C.hot]: 7, [C.dark]: 8, [C.track]: 12, [C.sand]: 9, [C.wood]: 9, [C.glass]: 20, [C.glow]: 21 };
 class M { // tiny mesh builder: tint=1 faces take the nation color
-  constructor() { this.p = []; this.n = []; this.c = []; this.t = []; }
-  add(g, col, tint = 0) { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, k = new T.Color(col); for (let i = 0; i < P.count; i++) { this.p.push(P.getX(i), P.getY(i), P.getZ(i)); this.n.push(N.getX(i), N.getY(i), N.getZ(i)); this.c.push(k.r, k.g, k.b); this.t.push(tint); } return this; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.m = []; this.mt = 0; }
+  as(mt) { this.mt = mt; return this; }
+  add(g, col, tint = 0) { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, k = new T.Color(col); for (let i = 0; i < P.count; i++) { this.p.push(P.getX(i), P.getY(i), P.getZ(i)); this.n.push(N.getX(i), N.getY(i), N.getZ(i)); this.c.push(k.r, k.g, k.b); this.t.push(tint); this.m.push(this.mt || MT[col] || 9); } return this; }
   tr(g, x, y, z, rx = 0, ry = 0, rz = 0) { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); return g; }
   box(w, h, l, x, y, z, c = C.hull, t = 0, rx, ry, rz) { return this.add(this.tr(new T.BoxGeometry(w, h, l), x, y, z, rx, ry, rz), c, t); }
   cyl(r1, r2, h, x, y, z, c = C.hull, t = 0, rx, ry, rz, s = 6) { return this.add(this.tr(new T.CylinderGeometry(r1, r2, h, s), x, y, z, rx, ry, rz), c, t); }
@@ -15,7 +18,7 @@ class M { // tiny mesh builder: tint=1 faces take the nation color
   tri(pts, th, x, y, z, c = C.hull, t = 0) { // flat plate from [x,z] outline
     const s = new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))), g = new T.ExtrudeGeometry(s, { depth: th, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(x, y + th, z); return this.add(g, c, t);
   }
-  done() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('tint', new T.Float32BufferAttribute(this.t, 1)); return g; }
+  done() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('tint', new T.Float32BufferAttribute(this.t, 1)); g.setAttribute('mtl', new T.Float32BufferAttribute(this.m, 1)); return g; }
 }
 const H = Math.PI / 2;
 const soldier = (m, x, z, k, gear) => { m.box(.05, .12, .06, x - .035, .06, z, C.dark).box(.05, .12, .06, x + .035, .06, z, C.dark).wedge(.17, .15, .11, x, .12, z, C.hull, 1, .8, .8).ball(.05, x, .31, z, C.glass); if (k > 1) m.box(.06, .06, .1, x - .11, .24, z, C.mid).box(.06, .06, .1, x + .11, .24, z, C.mid); if (k > 2) m.box(.1, .12, .05, x, .2, z - .08, C.glow); m.box(.025, .03, .24, x + .08, .19, z + .1, gear || C.dark); };
@@ -72,5 +75,5 @@ const BL = {
   dock: m => m.box(.5, .04, .16, 0, .03, 0, C.wood).box(.14, .1, .14, .16, .09, 0, C.hull, 1),
 };
 const bc = {}; export const instGeo = k => bc[k] ||= (m => { BL[k](m); return m.done(); })(new M());
-export function towerGeos() { return [m => m.box(.12, 1, .12, 0, .5, 0, 0xdfe3e0).box(.124, .03, .124, 0, .8, 0, C.glow), m => m.wedge(.16, 1, .16, 0, 0, 0, 0xc4cdca, 0, .3, .3), m => m.cyl(.08, .08, 1, 0, .5, 0, 0xb3c3c4, 0, 0, 0, 0, 7).cyl(.1, .1, .05, 0, .7, 0, C.white, 0, 0, 0, 0, 7), m => m.box(.2, .5, .14, 0, .25, 0, 0xd6d0c2).box(.1, .8, .1, .03, .4, 0, 0xeef0ec)].map(f => { const m = new M(); f(m); return m.done(); }); }
-export function natureGeos() { const t = new M(); t.cyl(0, .32, .8, 0, .6, 0, 0x2f6b4a, 0, 0, 0, 0, 5).cyl(.05, .06, .25, 0, .1, 0, C.wood, 0, 0, 0, 0, 4); const j = new M(); j.ball(.34, 0, .55, 0, 0x3f8a4c).cyl(.05, .07, .4, 0, .18, 0, C.wood, 0, 0, 0, 0, 4); const p = new M(); p.cyl(0, .7, 1.1, 0, .5, 0, 0x8a8378, 0, 0, 0, 0, 5).cyl(0, .26, .4, 0, .86, 0, 0xf3f5f3, 0, 0, 0, 0, 5); const c = new M(); c.cyl(.06, .07, .5, 0, .25, 0, 0x5f8a4a, 0, 0, 0, 0, 5).box(.2, .06, .06, .1, .3, 0, 0x5f8a4a).box(.06, .2, .06, .19, .36, 0, 0x5f8a4a); return [t.done(), j.done(), p.done(), c.done()]; }
+export function towerGeos() { return [m => m.as(10).box(.12, 1, .12, 0, .5, 0, 0xffffff).as(0).box(.124, .03, .124, 0, .8, 0, C.glow).box(.07, .05, .07, 0, 1.02, 0, C.dark), m => m.as(10).wedge(.16, 1, .16, 0, 0, 0, 0xe4eeee, 0, .3, .3).as(0).cyl(.006, .006, .3, 0, 1.12, 0, C.dark), m => m.as(10).cyl(.08, .08, 1, 0, .5, 0, 0xdcebee, 0, 0, 0, 0, 7).as(0).cyl(.1, .1, .05, 0, .7, 0, C.white, 0, 0, 0, 0, 7).cyl(.05, .08, .06, 0, 1.03, 0, C.mid, 0, 0, 0, 0, 7), m => m.as(10).box(.2, .5, .14, 0, .25, 0, 0xf6ecdc).box(.1, .8, .1, .03, .4, 0, 0xffffff).as(0).box(.05, .06, .05, .03, .82, 0, C.dark)].map(f => { const m = new M(); f(m); return m.done(); }); }
+export function natureGeos() { const t = new M(); t.as(11).cyl(0, .32, .8, 0, .6, 0, 0x3f8a5e, 0, 0, 0, 0, 6).cyl(0, .24, .55, 0, .85, 0, 0x489866, 0, 0, 0, 0, 6).as(9).cyl(.05, .06, .25, 0, .1, 0, C.wood, 0, 0, 0, 0, 5); const j = new M(); j.as(11).ball(.34, 0, .55, 0, 0x4fa75d).ball(.2, .2, .42, .1, 0x459a52).as(9).cyl(.05, .07, .4, 0, .18, 0, C.wood, 0, 0, 0, 0, 5); const p = new M(); p.as(4).cyl(0, .7, 1.1, 0, .5, 0, 0xa39a8c, 0, 0, 0, 0, 6).as(5).cyl(0, .26, .4, 0, .86, 0, 0xf3f5f3, 0, 0, 0, 0, 6); const c = new M(); c.as(11).cyl(.06, .07, .5, 0, .25, 0, 0x6fa055, 0, 0, 0, 0, 6).box(.2, .06, .06, .1, .3, 0, 0x6fa055).box(.06, .2, .06, .19, .36, 0, 0x6fa055); return [t.done(), j.done(), p.done(), c.done()]; }
