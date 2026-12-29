@@ -7,7 +7,7 @@ Status: **Done** works and is tested or was exercised in play. **Partial** works
 | Mechanic | How the reference works | Implementation in 2180 | What is different | Status |
 | --- | --- | --- | --- | --- |
 | Persistent campaigns | One game hour is one real hour, with faster 4x rounds. Play continues while you are logged out. | 5-minute simulation step. Standard 1x, Accelerated 4x, Blitz 24x. Solo games catch up on return, server games never stop. | Solo players can pause or compress time. | Done |
-| Map | Provinces and cities on a flat world map | 2,566 provinces on a 3D globe from Natural Earth borders | Low-poly terrain, tilting camera, day and night | Done |
+| Map | Provinces and cities on a flat world map | 2,566 provinces on a 3D globe from Natural Earth borders | Scanned ground, eroded mountains, forests, tilting camera, day and night | Done |
 | Country choice | Pick a nation when joining | Any of 198 nations, from the globe or a search | Every nation is playable | Done |
 | Resources | Supplies, components, manpower, rare materials, fuel, electronics, money | Provisions, alloys, personnel, rare elements, deuterium, processors, credits | Own names, costs and rates. No premium currency. | Done |
 | Output by city status | Homeland 100%, annexed 50%, occupied 25%, provinces capped at 50% | Same tiers | Small nations get a concentration bonus | Done |
@@ -38,7 +38,8 @@ Status: **Done** works and is tested or was exercised in play. **Partial** works
 | AI nations | Fill empty countries | Five strategies, personal aggression, same rules and costs as players | | Done |
 | Victory | Points from cities and provinces, solo or coalition goal, counted daily | Same, plus a day limit. Goals of 350, 700 or 1,400. | Own values | Done |
 | Multiplayer | Up to 100 or more per round | Server-authoritative Node server, tested with two players | Needs a host. No accounts. Large player counts are untested. | Partial |
-| Models | Realistic modern units | 25 original low-poly models, 24 of them with 3 visual marks | Doctrine-specific designs are not made | Partial |
+| Models | Realistic modern units | 25 original modelled unit types (about 400 to 3,900 triangles), 24 of them with 3 visual marks; simple versions at a distance | Doctrine-specific designs are not made | Partial |
 | Characters | Advisor pictures | Six advisors with portraits and briefings, generated heads of government | | Done |
 | Interface | | Porcelain command console, original icons and layout, phone and desktop | | Done |
-| Surfaces | Realistic modern art | Physically based lighting with 13 generated materials (color, relief, roughness) on low-poly geometry | Lit windows at night, moving water, can be turned off in the menu | Done |
+| Surfaces and light | Realistic modern art | Photo-scanned materials, HDRI sky light, soft shadows, ambient occlusion, light shafts, sea reflections, particles, color grading | Four quality levels; heavier effects need High | Done |
+| Sound | Alerts, battle sounds | Recorded interface, weapon, explosion, engine, wind and sea sounds placed by distance and direction | No music or voice lines | Partial |

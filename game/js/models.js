@@ -1,4 +1,4 @@
-// Original low-poly models, built from primitives in code. +Z is forward, +Y is up, about one unit long.
+// Simple original models, built from primitives in code: the distant version of every unit, and the stand-in until models/*.glb has loaded. +Z is forward, +Y is up, about one unit long.
 import * as T from '../lib/three.module.min.js';
 T.ColorManagement.enabled = false;
 const C = { hull: 0xb9c0bf, dark: 0x3a4245, mid: 0x7d8788, glow: 0x9ff3e4, hot: 0xff7a45, glass: 0x1d3b46, sand: 0xcfc6b2, white: 0xe9ecea, track: 0x2a2f31, wood: 0x6b5138 };
@@ -18,7 +18,7 @@ class M { // tiny mesh builder: tint=1 faces take the nation color
   tri(pts, th, x, y, z, c = C.hull, t = 0) { // flat plate from [x,z] outline
     const s = new T.Shape(pts.map(p => new T.Vector2(p[0], p[1]))), g = new T.ExtrudeGeometry(s, { depth: th, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(x, y + th, z); return this.add(g, c, t);
   }
-  done() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('tint', new T.Float32BufferAttribute(this.t, 1)); g.setAttribute('mtl', new T.Float32BufferAttribute(this.m, 1)); return g; }
+  done() { const n = this.t.length, g = new T.BufferGeometry(), c = new Float32Array(n * 4), s = new Float32Array(n * 2); for (let i = 0; i < n; i++) { c.set([this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2], 1], i * 4); s[i * 2] = this.m[i] === 12 ? 22 : this.m[i]; s[i * 2 + 1] = this.t[i]; } g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('acol', new T.BufferAttribute(c, 4)); g.setAttribute('surf', new T.BufferAttribute(s, 2)); return g; }
 }
 const H = Math.PI / 2;
 const soldier = (m, x, z, k, gear) => { m.box(.05, .12, .06, x - .035, .06, z, C.dark).box(.05, .12, .06, x + .035, .06, z, C.dark).wedge(.17, .15, .11, x, .12, z, C.hull, 1, .8, .8).ball(.05, x, .31, z, C.glass); if (k > 1) m.box(.06, .06, .1, x - .11, .24, z, C.mid).box(.06, .06, .1, x + .11, .24, z, C.mid); if (k > 2) m.box(.1, .12, .05, x, .2, z - .08, C.glow); m.box(.025, .03, .24, x + .08, .19, z + .1, gear || C.dark); };

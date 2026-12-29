@@ -1,7 +1,9 @@
-"""Bakes the original tiling PBR texture set. Run: python3 tools/bake_textures.py  (numpy, scipy, Pillow)
-game/data/pbr_color.jpg  - albedo detail, neutral so the shader can tint it (0.5 = unchanged)
-game/data/pbr_surface.jpg - R,G = tangent normal, B = roughness
-Both are vertical strips of 512 px tiles, one per layer, in the order of LAYERS."""
+"""Bakes the PBR texture set from Poly Haven photo scans (CC0) plus generated layers.
+Run: python3 tools/bake_textures.py SCANS   (a folder with <name>_{diff,nor_gl,arm}_1k.jpg)
+pbr_color_*.webp   - albedo detail, neutral so the shader can tint it (0.5 = unchanged)
+pbr_surface_*.webp - R,G = tangent normal, B = roughness
+Vertical strips, one tile per layer in the order of LAYERS, at 1024 and 512 px."""
+import sys
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
@@ -64,9 +66,25 @@ bx, by = X * 8 % 1, Y * 16 % 1; win = ss(.10, .14, bx) * ss(.10, .14, 1 - bx) * 
 layer('facade', .5 * (1 - gl) + .04 * noise(96, 1, 20), mix(rgb(.70, .70, .67) * (.86 + .2 * noise(97, 1.8, 3))[..., None], rgb(.16, .27, .32) * (.7 + .7 * v)[..., None], gl), .74 - .66 * gl + .04 * noise(98, 1, 10), 5.)
 n1, n2, i = cells(1024, 100); fl = noise(101, .7, 20, 256, 1., .4); layer('foliage', .5 * np.clip(1 - n1, 0, 1) + .35 * fl, rgb(.40, .56, .34) * (.4 + .7 * np.clip(1 - n1, 0, 1) + .35 * fl)[..., None], .7 + .2 * fl, 4.2)
 wv = noise(110, 3., 3, 26) * .8 + noise(111, 2.6, 12, 60) * .25; layer('water', wv, rgb(.5, .5, .5), .10 + .06 * noise(112, 1.5, 6), 7.)
-LAYERS = list(L); print(LAYERS)
-for i, n in enumerate(('pbr_color', 'pbr_surface')): Image.fromarray((np.concatenate([L[k][i] for k in LAYERS]) * 255 + .5).astype(np.uint8)).save(f'game/data/{n}.jpg', quality=[84, 86][i], subsampling=0, optimize=True)
-a, b = [Image.open(f'game/data/{n}.jpg') for n in ('pbr_color', 'pbr_surface')]; sh = Image.new('RGB', (len(LAYERS) * 256 // 2 + 256, 1024))
+LAYERS = ['plains', 'forest', 'jungle', 'desert', 'rock', 'ice', 'tundra', 'plating', 'gunmetal', 'concrete', 'facade', 'cliff', 'water']
+SCAN = dict(plains='rocky_terrain_02', forest='aerial_rocks_04', jungle='leafy_grass', desert='sand_01', rock='rock_face_03', ice='snow_02', tundra='aerial_rocks_01', plating='blue_metal_plate', gunmetal='metal_plate_02', concrete='concrete_layers_02', cliff='marble_cliff_03')
+S = 1024; up = lambda a: np.stack([np.asarray(Image.fromarray((np.clip(a[..., k], 0, 1) * 65535).astype(np.uint16)).resize((S, S), Image.BICUBIC)).astype(float) / 65535 for k in range(3)], -1)
+def scan(n, layer_):
+    f = lambda k: np.asarray(Image.open(f'{sys.argv[1]}/{SCAN[layer_]}_{k}_1k.jpg').convert('RGB')).astype(float) / 255
+    c, nn, arm = f('diff'), f('nor_gl'), f('arm'); lo = np.stack([gaussian_filter(c[..., k], 170, mode='wrap') for k in range(3)], -1); c = c / lo * lo.mean((0, 1))  # flatten uneven exposure so tiling does not show
+    c = c * (arm[..., :1] ** .8); c = c / c.reshape(-1, 3).mean(0) * .5; m = c.mean(-1, keepdims=True); c = m + (c - m) * dict(plating=.25, gunmetal=.6).get(layer_, .45); v = nn[..., :2] * 2 - 1; r = arm[..., 1]
+    if layer_ == 'desert': d = up(L['desert'][1]); v = v * .7 + (d[..., :2] * 2 - 1) * .75; c = c * (.7 + .6 * up(L['desert'][0]))
+    if layer_ == 'plains': c = c * .55 + up(L['plains'][0]) * .45; v = v * .9 + (up(L['plains'][1])[..., :2] * 2 - 1) * .35
+    if layer_ in ('forest', 'jungle'): c = c * (.45 + 1.1 * up(L[layer_][0]).mean(-1, keepdims=True)); v = v * .6 + (up(L[layer_][1])[..., :2] * 2 - 1) * .8
+    if layer_ == 'plating': c = c * (.35 + 1.3 * up(L['plating'][0])); v = v * .8 + (up(L['plating'][1])[..., :2] * 2 - 1) * .7; r = r * .5 + up(L['plating'][1])[..., 2] * .5
+    return np.clip(c, 0, 1), np.concatenate([np.clip(v * .5 + .5, 0, 1), r[..., None]], -1)
+O = {k: scan(0, k) if k in SCAN else (up(L[k][0]), up(L[k][1])) for k in LAYERS}
+for i, n in enumerate(('pbr_color', 'pbr_surface')):
+    st = Image.fromarray((np.concatenate([O[k][i] for k in LAYERS]) * 255 + .5).astype(np.uint8))
+    for z in (1024, 512): (st if z == S else st.resize((z, z * len(LAYERS)), Image.LANCZOS)).save(f'game/data/{n}_{z}.webp', quality=[78, 84][i], method=5)
+    if i == 0: col = st
+    else: srf = st
+sh = Image.new('RGB', (7 * 256, 1024))
 for i in range(len(LAYERS)):
-    for r, im in enumerate((a, b)): sh.paste(im.crop((0, i * N, N, i * N + N)).resize((254, 254)), ((i % 7) * 256, (i // 7) * 512 + r * 256))
+    for r, im in enumerate((col, srf)): sh.paste(im.crop((0, i * S, S, i * S + S)).resize((254, 254)), ((i % 7) * 256, (i // 7) * 512 + r * 256))
 sh.save('/tmp/pbr_preview.png')
