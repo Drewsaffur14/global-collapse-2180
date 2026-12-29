@@ -2,6 +2,10 @@
 
 A persistent, real-time, province-based global strategy game on a low-poly 3D Earth. 198 real countries, 2,566 provinces, 837 cities.
 
+**Play it: https://drewsaffur14.github.io/global-collapse-2180/**
+
+The website is the `gh-pages` branch, a copy of the `game` folder.
+
 ## Run it
 
 Needs Node 18 or newer.
