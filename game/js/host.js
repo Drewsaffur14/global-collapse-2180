@@ -1,0 +1,26 @@
+// One interface, two back ends: a local campaign in a worker, or a remote server over WebSocket.
+export async function localHost(world, onMsg) {
+  let post; try { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('slow worker')), 12000); w.onmessage = e => { if (e.data.t === 'ready') { clearTimeout(t); ok(); } }; w.onerror = e => { clearTimeout(t); no(e); }; w.postMessage({ t: 'init', world }); }); w.onmessage = e => onMsg(e.data); post = m => w.postMessage(m); }
+  catch (e) { const { LocalHost } = await import('../sim/host.js'); const h = new LocalHost(m => setTimeout(() => onMsg(m), 0)); h.on({ t: 'init', world }); post = m => h.on(m); }
+  return wrap(post, 'local');
+}
+export function remoteHost(url, onMsg, onState) {
+  let ws, dead = 0, hello, tries = 0; const q = []; const open = () => { ws = new WebSocket(url); ws.onopen = () => { tries = 0; onState(1); if (hello) ws.send(JSON.stringify(hello)); while (q.length) ws.send(q.shift()); }; ws.onmessage = e => onMsg(JSON.parse(e.data)); ws.onclose = () => { onState(0); if (!dead) setTimeout(open, Math.min(15000, 800 * 2 ** tries++)); }; }; open();
+  const h = wrap(m => { const s = JSON.stringify(m); if (ws.readyState === 1) ws.send(s); else if (m.t !== 'join') q.push(s); }, 'remote'); h.join = m => { hello = m; h.post(m); }; h.close = () => { dead = 1; ws.close(); }; return h;
+}
+function wrap(post, kind) { let id = 1; const wait = new Map(); return { kind, post, cmd: c => new Promise(r => { const k = id++; wait.set(k, r); post({ t: 'cmd', id: k, c }); setTimeout(() => { if (wait.delete(k)) r({ err: 'No answer from the campaign server.' }); }, 15000); }), save: () => new Promise(r => { const k = id++; wait.set(k, r); post({ t: 'save', id: k }); }), settle(m) { const r = wait.get(m.id); if (r) { wait.delete(m.id); r(m.t === 'ack' ? m.r : m); return true; } } }; }
+// ---- saves: this browser first, the player's private cloud storage when the page has one
+const pack = async t => { if (!self.CompressionStream) return new Blob([t]); return new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); };
+const unpack = async b => { const h = new Uint8Array(await b.slice(0, 2).arrayBuffer()); if (h[0] !== 31 || h[1] !== 139) return b.text(); return new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text(); };
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open('gc2180', 1); r.onupgradeneeded = () => r.result.createObjectStore('saves', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (mode, f) => { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction('saves', mode), r = f(t.objectStore('saves')); t.oncomplete = () => { ok(r.result); d.close(); }; t.onerror = t.onabort = () => no(t.error); }); };
+const mem = new Map(); let cloud = null;
+export async function initCloud() { try { const u = self.claude?.use; if (!u) return; const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); const id = db && user && await user.id(); if (id) cloud = db.collection('data/users/' + id); return !!cloud; } catch { } }
+export const hasCloud = () => !!cloud;
+export async function putSave(meta, text, up) {
+  const blob = await pack(text); try { const buf = await blob.arrayBuffer(); await tx('readwrite', s => s.put({ ...meta, buf })); } catch { mem.set(meta.id, { ...meta, blob }); }
+  if (up && cloud) try { const a = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); s = btoa(s); const N = 160000, n = Math.ceil(s.length / N), rev = meta.wall % 2 ? 'a' : 'b'; for (let i = 0; i < n; i++) await cloud.doc(`c-${meta.id}-${rev}${i}`).set({ kind: 'part', d: s.slice(i * N, (i + 1) * N) }); await cloud.doc('m-' + meta.id).set({ kind: 'meta', ...meta, n, rev }); } catch (e) { console.warn('account save failed', e); }
+}
+export async function listSaves() { const o = new Map(); try { for (const s of await tx('readonly', s => s.getAll())) { const { buf, ...m } = s; o.set(s.id, m); } } catch { } for (const [k, v] of mem) o.set(k, v); if (cloud) try { const q = await cloud.where('kind', '==', 'meta').get(); for (const d of q.docs) { const m = d.data(), l = o.get(m.id); if (!l || m.wall > l.wall + 1000) o.set(m.id, { ...m, cloud: 1 }); } } catch { } return [...o.values()].sort((a, b) => b.wall - a.wall); }
+export async function getSave(m) { if (m.cloud) { let s = ''; for (let i = 0; i < m.n; i++) s += (await cloud.doc(`c-${m.id}-${m.rev}${i}`).get()).data().d; return unpack(new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))])); } if (mem.has(m.id)) return unpack(mem.get(m.id).blob); const s = await tx('readonly', s => s.get(m.id)); return unpack(new Blob([s.buf])); }
+export async function delSave(m) { try { await tx('readwrite', s => s.delete(m.id)); } catch { } mem.delete(m.id); if (cloud) try { const d = await cloud.doc('m-' + m.id).get(); if (d.exists) { for (let i = 0; i < d.data().n; i++) for (const r of 'ab') await cloud.doc(`c-${m.id}-${r}${i}`).delete().catch(() => { }); await cloud.doc('m-' + m.id).delete(); } } catch { } }
