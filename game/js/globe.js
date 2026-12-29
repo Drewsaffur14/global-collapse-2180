@@ -158,7 +158,8 @@ gl_FragColor=vec4(fin(pbr(c,g,r,m,vW,e,ao,normalize(vM*normalize(vN)))),1.);}` }
   }
   draw() { if (this.q.shadow && this.c.d < 96) for (const m of this.pool.values()) if (m.visible) this.casters.push(m); this.post.draw(this.vP, this.vY, this.c.d); }
   adapt(dt) { // on machines that cannot keep up: first lower resolution, then drop occlusion and light shafts; gives resolution back when there is room
-    if (!(dt < .5)) return; this.ft = (this.ft || .02) * .96 + dt * .04; const n = performance.now(); if (n - (this.at || (this.at = n + 7000)) < 2500) return; this.at = n; const o = this.scale; if (this.ft > .042) { if (this.scale <= .72) this.saver = true; this.scale = Math.max(.6, this.scale - .12); } else if (this.ft < .021 && this.scale < 1) this.scale = Math.min(1, this.scale + .06); if (o !== this.scale) this.size(); }
+    if (!(dt < .4)) return; // a hidden or covered window is throttled by the browser; that is not a slow machine
+    this.ft = (this.ft || .02) * .96 + dt * .04; const n = performance.now(); if (n - (this.at || (this.at = n + 7000)) < 2500) return; this.at = n; const o = this.scale; if (this.ft > .042) { if (this.scale <= .72) this.saver = true; this.scale = Math.max(.6, this.scale - .12); } else if (this.ft < .021 && this.scale < 1) this.scale = Math.min(1, this.scale + .06); if (o !== this.scale) this.size(); }
   // projects a unit vector; returns [x, y, visible]
   scr(v, h = .3) { const r = R + h, p = this.v3.set(v[0] * r, v[1] * r, v[2] * r), c = this.cp, dx = c[0] - p.x, dy = c[1] - p.y, dz = c[2] - p.z, vis = (p.x * dx + p.y * dy + p.z * dz) / (r * Math.hypot(dx, dy, dz)) > .1; p.project(this.cam); return [(p.x + 1) / 2 * this.w, (1 - p.y) / 2 * this.h, vis && p.z < 1]; }
   pick(x, y) { // screen to lon/lat
