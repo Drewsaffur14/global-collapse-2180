@@ -41,3 +41,4 @@ Status: **Done** works and is tested or was exercised in play. **Partial** works
 | Models | Realistic modern units | 25 original low-poly models, 24 of them with 3 visual marks | Doctrine-specific designs are not made | Partial |
 | Characters | Advisor pictures | Six advisors with portraits and briefings, generated heads of government | | Done |
 | Interface | | Porcelain command console, original icons and layout, phone and desktop | | Done |
+| Surfaces | Realistic modern art | Physically based lighting with 13 generated materials (color, relief, roughness) on low-poly geometry | Lit windows at night, moving water, can be turned off in the menu | Done |

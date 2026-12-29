@@ -25,10 +25,10 @@ Solo play needs no server logic, so the `game` folder also works on any static w
 | --- | --- |
 | `game/sim` | The simulation. No graphics, no browser code. `rules.js` holds every number: units, buildings, research, speeds, victory goals. |
 | `game/js` | Rendering, interface, models, characters, sound. It only draws what the simulation sends. |
-| `game/data` | Baked world, terrain mesh and flags. |
+| `game/data` | Baked world, terrain mesh, flags and PBR surface textures. |
 | `server` | Multiplayer server. It runs the same simulation and sends each player only what their nation can see. |
 | `tests` | `acceptance.mjs`, `multiplayer.mjs`, and `warpath.mjs`, a scripted player for balance checks. |
-| `tools` | Scripts that rebuild `game/data` from Natural Earth and NASA sources. Not needed to play. They expect Natural Earth GeoJSON in `geo/` and the `three-globe` and `flag-icons` npm packages. |
+| `tools` | Scripts that rebuild `game/data` from Natural Earth and NASA sources. Not needed to play. `bake_textures.py` generates the original PBR texture set. The map scripts expect Natural Earth GeoJSON in `geo/` and the `three-globe` and `flag-icons` npm packages. |
 | `docs` | The gameplay reference matrix, used as the development checklist. |
 
 ## Multiplayer notes
